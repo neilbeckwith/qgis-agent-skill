@@ -1,0 +1,5 @@
+name: qgis_map_formatting
+title: Format QGIS maps for publishing
+description: Build and validate QGIS publication maps with per-colour legend ranges and units, scale bar units, north arrow, credits, typography hierarchy and the full layout checklist from the supplied QGIS Map Formatting and Layout Guide.
+category: Creation
+include_in_prompt: false

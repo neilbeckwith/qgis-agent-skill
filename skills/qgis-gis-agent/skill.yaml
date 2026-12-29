@@ -1,0 +1,5 @@
+name: qgis_gis_agent
+title: Plan, build and validate QGIS work as an agent
+description: QGIS equivalent of the danmaps/gis-agent-skills library. Plan PyQGIS workflows, assess data readiness and schema quality, run vector and raster processing safely, handle projections, symbology and layouts, discover open data, choose delivery formats, and validate outputs before handoff.
+category: Creation
+include_in_prompt: false

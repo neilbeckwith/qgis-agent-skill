@@ -1,0 +1,5 @@
+name: gis_map_validation
+title: Validate a GIS map before delivery
+description: Validate a QGIS map for missing layers, clipped labels, map elements without units and a stale shared file before you deliver it.
+category: Creation
+include_in_prompt: false
