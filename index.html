@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QGIS Agent Skill — plan, build and validate QGIS work</title>
+<meta name="description" content="Agent skills for PyQGIS scripting, projections, symbology, publication layouts, legends with ranges and units, and pre-delivery map validation.">
+<script>try{var t=localStorage.getItem('qgis-agent-skill-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<style>
+:root{--bg:#ffffff;--surface:#f4f7f5;--card:#ffffff;--ink:#17231c;--muted:#4c5d53;--line:#d5dfd8;--accent:#17613f;--accent2:#1d6fb8;--code:#eef3f0}
+[data-theme="dark"]{--bg:#0d1512;--surface:#14201a;--card:#16241d;--ink:#e8f1ec;--muted:#a9bcb1;--line:#2a3d33;--accent:#5fc98f;--accent2:#6db3e8;--code:#0a100d}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.7rem 1.1rem;background:var(--bg);border-bottom:1px solid var(--line)}
+.brand{font-weight:750;letter-spacing:.01em}.brand span{color:var(--accent)}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:.45rem .95rem;min-height:2.75rem}
+.hero{position:relative;overflow:hidden;padding:3.2rem 1.1rem 2.6rem;background:var(--surface);border-bottom:1px solid var(--line)}
+.hero svg{position:absolute;inset:0;width:100%;height:100%;opacity:.5;pointer-events:none}
+.hero .inner{position:relative;max-width:62rem;margin:0 auto}
+.eyebrow{text-transform:uppercase;letter-spacing:.14em;font-size:.78rem;font-weight:700;color:var(--accent);margin:0 0 .6rem}
+h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.08;margin:0 0 1rem;max-width:20ch}
+.lede{font-size:1.12rem;color:var(--muted);max-width:62ch;margin:0 0 1.4rem}
+.cta{display:flex;flex-wrap:wrap;gap:.7rem}.cta a{display:inline-flex;align-items:center;min-height:2.75rem;padding:.55rem 1.15rem;border-radius:999px;text-decoration:none;font-weight:700;border:1px solid var(--accent)}
+.cta .primary{background:var(--accent);color:#fff}[data-theme="dark"] .cta .primary{color:#0d1512}
+.cta .ghost{color:var(--accent);background:transparent}
+main{max-width:62rem;margin:0 auto;padding:2rem 1.1rem 3rem}
+h2{font-size:1.45rem;margin:2.2rem 0 .8rem}h2:first-child{margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.1rem}
+.card h3{margin:.1rem 0 .5rem;font-size:1.05rem}.card p{margin:0;color:var(--muted)}
+.card code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em}
+pre{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:1rem;overflow-x:auto;font-size:.92rem}
+details{border:1px solid var(--line);border-radius:12px;padding:.4rem 1rem;margin:.7rem 0;background:var(--card)}
+summary{font-weight:700;cursor:pointer;min-height:2.75rem;display:flex;align-items:center;color:var(--accent)}
+details p,details li{color:var(--muted)}details p{margin:.4rem 0 .9rem}
+ul{padding-left:1.2rem}
+.fieldband{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between;border:1px solid var(--line);border-left:6px solid var(--accent2);border-radius:14px;padding:1.1rem 1.2rem;background:var(--surface)}
+.fieldband p{margin:.25rem 0;color:var(--muted);max-width:58ch}
+footer{border-top:1px solid var(--line);padding:1.2rem 1.1rem;color:var(--muted);font-size:.92rem;text-align:center}
+a{color:var(--accent2)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">QGIS <span>Agent Skill</span></div>
+  <button id="theme" type="button" aria-pressed="false">Night</button>
+</header>
+
+<section class="hero">
+  <svg viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">
+    <g fill="none" stroke="#17613f" stroke-width="1.4" opacity=".55">
+      <path d="M-40 340 C220 260 340 380 600 290 S980 150 1240 210"/>
+      <path d="M-40 290 C220 210 360 330 620 240 S980 100 1240 160"/>
+      <path d="M-40 240 C240 160 380 280 640 190 S1000 55 1240 110"/>
+      <path d="M-40 190 C260 110 400 230 660 140 S1020 15 1240 65"/>
+      <path d="M-40 390 C200 320 320 420 580 340 S960 200 1240 260"/>
+    </g>
+    <g stroke="#1d6fb8" stroke-width="1" opacity=".35">
+      <path d="M150 0V420M350 0V420M550 0V420M750 0V420M950 0V420"/>
+      <path d="M0 105H1200M0 210H1200M0 315H1200"/>
+    </g>
+  </svg>
+  <div class="inner">
+    <p class="eyebrow">Geospatial agent skills · PyQGIS</p>
+    <h1>Plan, build and validate QGIS work, with the GIS details stated first.</h1>
+    <p class="lede">Skills for GIS analysts, environmental consultants, and municipal and regulatory mapping staff. Coordinate systems, geometry validity, units, legend ranges and scale bar units are checked before code runs and again before a map is delivered.</p>
+    <div class="cta">
+      <a class="primary" href="field.html">Open the watershed flux field</a>
+      <a class="ghost" href="https://github.com/neilbeckwith/qgis-agent-skill">GitHub repository</a>
+    </div>
+  </div>
+</section>
+
+<main>
+  <h2>Three skills</h2>
+  <div class="grid">
+    <article class="card">
+      <h3><code>qgis-gis-agent</code></h3>
+      <p>Plan before code, PyQGIS scripting, analysis readiness, post-run validation, open-data discovery, storage and spatial indexing, and project audit.</p>
+    </article>
+    <article class="card">
+      <h3><code>qgis-map-formatting</code></h3>
+      <p>Publication map layout standards and checklist, with the QGIS map formatting layout guide.</p>
+    </article>
+    <article class="card">
+      <h3><code>gis-map-validation</code></h3>
+      <p>Pre-delivery checks: legend ranges and units per colour, scale bar units, north arrow, credits and captions.</p>
+    </article>
+  </div>
+
+  <h2>Install and use</h2>
+  <pre><code>git clone https://github.com/neilbeckwith/qgis-agent-skill.git
+cp -r qgis-agent-skill/skills/* &lt;your-agent-skills-directory&gt;/</code></pre>
+  <details>
+    <summary>Example prompt and what the agent states first</summary>
+    <p>Ask for a map in plain terms, for example: “Build a Canada-wide soil moisture map in QGIS from NASA SMAP, EPSG:3347, legend ranges with units, and validate it before delivery.” The agent reads the skills, states inputs, coordinate system, units and validation checks, then writes PyQGIS. Headless QGIS runs use <code class="mono">xvfb-run -a qgis --nologo --code &lt;script&gt;</code>.</p>
+  </details>
+  <details>
+    <summary>Standards the skills enforce</summary>
+    <ul>
+      <li>Storage in EPSG:4326 or NAD83(CSRS); Canada-wide display and measurement in EPSG:3347 (Statistics Canada Lambert); local measurement in the appropriate UTM or provincial grid.</li>
+      <li>Every map carries a north arrow, a km scale bar, legend colours labelled with number or range and unit, and a credited caption.</li>
+      <li>Display imagery and analysis-ready data stay distinct: NASA GIBS imagery is for display, Earthdata granules are for analysis.</li>
+      <li>Feature counts, extents, null behaviour and geometry validity are checked after every run.</li>
+    </ul>
+  </details>
+
+  <h2>See the mechanics</h2>
+  <div class="fieldband">
+    <div>
+      <strong>Watershed vector flux field</strong>
+      <p>Terrain flow accumulation, raster and vector layers, inverse distance interpolation, and pollutant plume dispersion on one interactive canvas. Drag to pan, pinch or scroll to zoom, tap a cell, feature or sampling point.</p>
+    </div>
+    <div class="cta"><a class="primary" href="field.html">Open field.html</a></div>
+  </div>
+
+  <details>
+    <summary>Result: a 50-map GIS portfolio</summary>
+    <p>The standards in these skills produced a 50-map GIS portfolio at <a href="https://neilbeckwith.net/GIS">neilbeckwith.net/GIS</a>. Canada-wide maps display in EPSG:3347 and clip to the Canada boundary.</p>
+  </details>
+  <details>
+    <summary>Attribution</summary>
+    <p>Structure and topic coverage follow <a href="https://github.com/danmaps/gis-agent-skills">danmaps/gis-agent-skills</a> by Danny McVey (danmaps), MIT licensed per that repository README. All text here is written fresh for QGIS, PyQGIS and open data.</p>
+  </details>
+  <details>
+    <summary>Sources</summary>
+    <p>O’Callaghan, J. F., &amp; Mark, D. M. (1984). The extraction of drainage networks from digital elevation data. <em>Computer Vision, Graphics, and Image Processing</em>, <em>28</em>(3), 323–344.</p>
+    <p>Shepard, D. (1968). A two-dimensional interpolation function for irregularly-spaced data. <em>Proceedings of the 1968 23rd ACM National Conference</em>, 517–524.</p>
+  </details>
+</main>
+
+<footer>AI training and text and data mining require prior written permission from Neil Beckwith.</footer>
+
+<script>
+var btn=document.getElementById('theme');
+function syncTheme(){var d=document.documentElement.dataset.theme==='dark';btn.textContent=d?'Day':'Night';btn.setAttribute('aria-pressed',String(d));}
+btn.addEventListener('click',function(){var next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;try{localStorage.setItem('qgis-agent-skill-theme',next);}catch(e){}syncTheme();});
+syncTheme();
+</script>
+</body>
+</html>

@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watershed vector flux field — QGIS Agent Skill</title>
+<meta name="description" content="Interactive terrain flow accumulation, raster and vector layers, IDW interpolation and pollutant plume dispersion for GIS analysts.">
+<script>try{var t=localStorage.getItem('qgis-agent-skill-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<style>
+:root{--bg:#fff;--surface:#f4f7f5;--card:#fff;--ink:#17231c;--muted:#4c5d53;--line:#d5dfd8;--accent:#17613f;--accent2:#1d6fb8;--pop:#fff}
+[data-theme="dark"]{--bg:#0d1512;--surface:#14201a;--card:#16241d;--ink:#e8f1ec;--muted:#a9bcb1;--line:#2a3d33;--accent:#5fc98f;--accent2:#6db3e8;--pop:#16241d}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+header{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.7rem 1.1rem;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:750}.brand span{color:var(--accent)}header nav{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+header a{color:var(--accent2);font-weight:650}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:.45rem .95rem;min-height:2.75rem}
+main{max-width:78rem;margin:0 auto;padding:1.2rem 1.1rem 2.5rem}
+h1{font-size:clamp(1.6rem,4vw,2.4rem);margin:.2rem 0 .5rem;line-height:1.12}
+.lede{color:var(--muted);max-width:72ch;margin:0 0 1.1rem}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 19rem;gap:1rem;align-items:start}
+@media(max-width:860px){.layout{grid-template-columns:1fr}}
+.stage{position:relative;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}
+canvas{display:block;width:100%;height:min(68vh,620px);min-height:380px;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.pop{position:absolute;left:.8rem;bottom:.8rem;max-width:min(22rem,calc(100% - 1.6rem));background:var(--pop);border:1px solid var(--line);border-radius:12px;padding:.75rem .9rem;box-shadow:0 8px 28px rgba(0,0,0,.18);font-size:.92rem}
+.pop h3{margin:0 1.6rem .3rem 0;font-size:1rem}.pop p{margin:.15rem 0;color:var(--muted)}
+.pop button{position:absolute;top:.35rem;right:.35rem;min-height:2rem;padding:.1rem .6rem}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem}
+.panel h2{font-size:1.05rem;margin:0 0 .7rem}.panel h2:not(:first-child){margin-top:1.3rem}
+.ctl{margin:.85rem 0}.ctl label{display:flex;justify-content:space-between;gap:.6rem;font-weight:650;font-size:.93rem}
+.ctl output{font-variant-numeric:tabular-nums;color:var(--accent)}
+input[type=range]{width:100%;min-height:2rem;accent-color:var(--accent)}
+.toggles{display:grid;gap:.45rem}.toggles label{display:flex;gap:.55rem;align-items:center;min-height:2.4rem;border:1px solid var(--line);border-radius:10px;padding:.35rem .65rem;cursor:pointer}
+.toggles input{width:1.15rem;height:1.15rem;accent-color:var(--accent)}
+.readouts{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+.ro{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.55rem .65rem}
+.ro b{display:block;font-size:1.02rem;font-variant-numeric:tabular-nums}.ro span{font-size:.8rem;color:var(--muted)}
+.legend{list-style:none;margin:0;padding:0;display:grid;gap:.42rem;font-size:.9rem}
+.legend li{display:flex;gap:.55rem;align-items:center}
+.sw{width:1.35rem;height:.85rem;border-radius:3px;border:1px solid var(--line);flex:none}
+details{border:1px solid var(--line);border-radius:12px;padding:.35rem 1rem;margin:.7rem 0;background:var(--card)}
+summary{font-weight:700;cursor:pointer;min-height:2.75rem;display:flex;align-items:center;color:var(--accent)}
+details p{color:var(--muted);margin:.4rem 0 .9rem}
+footer{border-top:1px solid var(--line);padding:1.1rem;color:var(--muted);font-size:.92rem;text-align:center}
+.hint{font-size:.88rem;color:var(--muted);margin:.55rem 0 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">QGIS <span>Agent Skill</span> · Watershed field</div>
+  <nav>
+    <a href="index.html">Landing</a>
+    <a href="https://github.com/neilbeckwith/qgis-agent-skill">GitHub repository</a>
+    <button id="theme" type="button" aria-pressed="false">Night</button>
+  </nav>
+</header>
+
+<main>
+  <h1>Watershed vector flux field</h1>
+  <p class="lede">A 6.0 km × 4.0 km synthetic watershed for GIS analysts, environmental consultants, and municipal and regulatory mapping staff. Particles follow terrain flow accumulation; layers add habitat corridor flow, wind exposure and aspect, and pollutant plume dispersion from a source.</p>
+
+  <div class="layout">
+    <section>
+      <div class="stage">
+        <canvas id="field" tabindex="0" aria-label="Interactive watershed canvas. Drag to pan, pinch or scroll to zoom, tap a raster cell, vector feature or sampling point for details."></canvas>
+        <div class="pop" id="pop" hidden>
+          <button id="pop-close" type="button" aria-label="Close details">×</button>
+          <h3 id="pop-title"></h3>
+          <p id="pop-body"></p>
+        </div>
+      </div>
+      <p class="hint">Drag pan · wheel or pinch zoom · tap a raster cell, stream, road, habitat patch, corridor, source or sampling point · double-tap resets view. North arrow and km scale bar stay on the map at every zoom.</p>
+      <details>
+        <summary>How the field is computed</summary>
+        <p>Elevation is an analytic surface sampled on a 50 m base grid. Each cell drains to its steepest-descent neighbour, and flow accumulation counts upstream cells, following the drainage extraction approach of O’Callaghan and Mark (1984). Particles advect downhill along the local gradient, with speed scaled by rainfall and slope exaggeration.</p>
+        <p>Sampling point values are interpolated by inverse distance weighting, where the weight falls as distance to the power <em>p</em> (Shepard, 1968). The plume is a Gaussian dispersion form advected down-gradient from the source (Seinfeld &amp; Pandis, 2016), and the corridor links two habitat patches as a connectivity route (Taylor et al., 1993). All surfaces are illustrative teaching models with stated denominators, ready to be replaced by surveyed elevation, gauged flow and sampled concentrations in QGIS.</p>
+      </details>
+      <details>
+        <summary>Sources</summary>
+        <p>O’Callaghan, J. F., &amp; Mark, D. M. (1984). The extraction of drainage networks from digital elevation data. <em>Computer Vision, Graphics, and Image Processing</em>, <em>28</em>(3), 323–344.</p>
+        <p>Seinfeld, J. H., &amp; Pandis, S. N. (2016). <em>Atmospheric chemistry and physics: From air pollution to climate change</em> (3rd ed.). Wiley.</p>
+        <p>Shepard, D. (1968). A two-dimensional interpolation function for irregularly-spaced data. <em>Proceedings of the 1968 23rd ACM National Conference</em>, 517–524.</p>
+        <p>Taylor, P. D., Fahrig, L., Henein, K., &amp; Merriam, G. (1993). Connectivity is a vital element of landscape structure. <em>Oikos</em>, <em>68</em>(3), 571–573.</p>
+      </details>
+    </section>
+
+    <aside class="panel" aria-label="Field controls">
+      <h2>Layers: essential variables</h2>
+      <div class="toggles">
+        <label><input type="checkbox" id="layer-bio" checked> Biological — habitat corridor flow</label>
+        <label><input type="checkbox" id="layer-phys" checked> Physical — flow accumulation, wind, aspect</label>
+        <label><input type="checkbox" id="layer-chem" checked> Chemical — pollutant plume, IDW surface</label>
+      </div>
+
+      <h2>Controls</h2>
+      <div class="ctl"><label for="rain">Rainfall <output id="rain-out"></output></label>
+        <input type="range" id="rain" min="0" max="60" step="1" value="24"></div>
+      <div class="ctl"><label for="slope">Slope exaggeration <output id="slope-out"></output></label>
+        <input type="range" id="slope" min="0.5" max="3" step="0.1" value="1.4"></div>
+      <div class="ctl"><label for="idw">Interpolation power, IDW <em>p</em> <output id="idw-out"></output></label>
+        <input type="range" id="idw" min="1" max="4" step="0.25" value="2"></div>
+      <div class="ctl"><label for="cell">Raster cell size <output id="cell-out"></output></label>
+        <input type="range" id="cell" min="50" max="400" step="50" value="100"></div>
+      <button id="reset" type="button">Reset view</button>
+
+      <h2>Live readouts</h2>
+      <div class="readouts">
+        <div class="ro"><b id="ro-runoff">—</b><span>runoff volume per event, m³ over 24.0 km²</span></div>
+        <div class="ro"><b id="ro-direction">—</b><span>dominant drainage direction, share of cells</span></div>
+        <div class="ro"><b id="ro-accum">—</b><span>maximum flow accumulation, upstream area</span></div>
+        <div class="ro"><b id="ro-plume">—</b><span>plume extent per 1 kg/day source load</span></div>
+        <div class="ro"><b id="ro-conc">—</b><span>peak plume concentration, mg/L per 1 kg/day</span></div>
+        <div class="ro"><b id="ro-idw">—</b><span>IDW uncertainty, illustrative, ± % of value</span></div>
+        <div class="ro"><b id="ro-corridor">—</b><span>corridor connectivity index, 0–1, illustrative</span></div>
+        <div class="ro"><b id="ro-wind">—</b><span>mean wind exposure index, 0–1, NW wind</span></div>
+      </div>
+
+      <h2>Legend</h2>
+      <ul class="legend">
+        <li><span class="sw" style="background:linear-gradient(90deg,#dce8cf,#9dbb7e,#5d7d4a)"></span><span id="leg-elev">Elevation, m</span></li>
+        <li><span class="sw" style="background:#1d6fb8"></span>Flow accumulation ≥ 200 cells (≥ 0.50 km² upstream at 50 m)</li>
+        <li><span class="sw" style="background:#2e8b57"></span>Habitat patches and corridor, connectivity 0–1</li>
+        <li><span class="sw" style="background:linear-gradient(90deg,#f6c453,#e4572e)"></span>Plume concentration, 0.1–20 mg/L per 1 kg/day</li>
+        <li><span class="sw" style="background:#7b5ea7"></span>IDW interpolated concentration, mg/L</li>
+        <li><span class="sw" style="background:#fff;border-radius:50%;width:.85rem"></span>Sampling point, measured mg/L</li>
+        <li><span class="sw" style="background:#444;height:.22rem"></span>Road (vector line) · stream in blue</li>
+      </ul>
+    </aside>
+  </div>
+</main>
+
+<footer>AI training and text and data mining require prior written permission from Neil Beckwith.</footer>
+
+<script>
+"use strict";
+/* Theme: white default, night toggle persisted, shared with landing. */
+var themeBtn=document.getElementById('theme');
+function syncTheme(){var d=document.documentElement.dataset.theme==='dark';themeBtn.textContent=d?'Day':'Night';themeBtn.setAttribute('aria-pressed',String(d));}
+themeBtn.addEventListener('click',function(){var n=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=n;try{localStorage.setItem('qgis-agent-skill-theme',n);}catch(e){}syncTheme();buildRaster();});
+syncTheme();
+function dark(){return document.documentElement.dataset.theme==='dark';}
+
+/* World: 6000 m x 4000 m. Base DEM grid 50 m. */
+var WW=6000,WH=4000,NX=120,NY=80,CS=50;
+function elevAt(x,y){
+  var dStream=Math.abs((y-900)-0.35*x)/Math.sqrt(1+0.35*0.35);
+  var e=186-26*(x/WW)-14*(y/WH)
+    +16*Math.sin(x/1150+0.6)*Math.cos(y/900)
+    +11*Math.sin((x+y)/760)
+    -24*Math.exp(-(dStream*dStream)/(2*620*620))
+    +18*Math.exp(-(Math.pow(x-900,2)+Math.pow(y-700,2))/(2*950*950))
+    +14*Math.exp(-(Math.pow(x-5200,2)+Math.pow(y-600,2))/(2*900*900));
+  return e;
+}
+var elev=new Float32Array(NX*NY),accum=new Float32Array(NX*NY),down=new Int32Array(NX*NY);
+var eMin=1e9,eMax=-1e9,accMax=0,dirCount={};
+var DIRS=[['E',1,0],['SE',1,1],['S',0,1],['SW',-1,1],['W',-1,0],['NW',-1,-1],['N',0,-1],['NE',1,-1]];
+(function buildDEM(){
+  var i,j,x,y;
+  for(j=0;j<NY;j++)for(i=0;i<NX;i++){var e=elevAt((i+.5)*CS,(j+.5)*CS);elev[j*NX+i]=e;if(e<eMin)eMin=e;if(e>eMax)eMax=e;}
+  var order=[];
+  for(j=0;j<NY;j++)for(i=0;i<NX;i++){
+    var idx=j*NX+i,best=-1,bestDrop=0,bestName='flat';
+    for(var k=0;k<8;k++){var ni=i+DIRS[k][1],nj=j+DIRS[k][2];if(ni<0||nj<0||ni>=NX||nj>=NY)continue;
+      var dist=CS*Math.hypot(DIRS[k][1],DIRS[k][2]);
+      var drop=(elev[idx]-elev[nj*NX+ni])/dist;
+      if(drop>bestDrop){bestDrop=drop;best=nj*NX+ni;bestName=DIRS[k][0];}}
+    down[idx]=best;dirCount[bestName]=(dirCount[bestName]||0)+1;order.push(idx);accum[idx]=1;
+  }
+  order.sort(function(a,b){return elev[b]-elev[a];});
+  order.forEach(function(idx){if(down[idx]>=0)accum[down[idx]]+=accum[idx];});
+  for(var n=0;n<NX*NY;n++)if(accum[n]>accMax)accMax=accum[n];
+})();
+function gradAt(x,y){
+  var h=60;
+  return {gx:(elevAt(x+h,y)-elevAt(x-h,y))/(2*h),gy:(elevAt(x,y+h)-elevAt(x,y-h))/(2*h)};
+}
+function cellAt(x,y){
+  var i=Math.max(0,Math.min(NX-1,Math.floor(x/CS))),j=Math.max(0,Math.min(NY-1,Math.floor(y/CS)));
+  return {i:i,j:j,idx:j*NX+i};
+}
+
+/* Vector features and sampling points (world metres). */
+var stream=[[0,900],[1100,1285],[2300,1705],[3500,2125],[4700,2545],[6000,3000]];
+var road=[[0,3350],[1600,2900],[3100,2620],[4600,2050],[6000,1500]];
+var patches=[{x:950,y:3150,r:640,name:'West habitat patch'},{x:5050,y:820,r:700,name:'East habitat patch'}];
+var source={x:2050,y:1420};
+var samples=[];
+(function(){var pts=[[700,900],[1500,700],[2400,950],[3300,750],[4300,1050],[5300,700],[900,2000],[1900,2150],[2900,1950],[3900,2250],[4900,2000],[1200,3300],[2700,3200],[4200,3300],[5400,3050]];
+  pts.forEach(function(p,k){var d=Math.hypot(p[0]-source.x,p[1]-source.y);
+    samples.push({x:p[0],y:p[1],v:+(0.4+9*Math.exp(-d/1500)+((k*37)%10)/14).toFixed(2)});});})();
+function idwAt(x,y,p){
+  var num=0,den=0,near=1e12;
+  samples.forEach(function(s){var d=Math.max(25,Math.hypot(x-s.x,y-s.y));if(d<near)near=d;var w=1/Math.pow(d,p);num+=w*s.v;den+=w;});
+  return {v:num/den,near:near};
+}
+function corridorPoint(t){
+  var a=patches[0],b=patches[1],cx=2950,cy=2050,u=1-t;
+  return {x:u*u*a.x+2*u*t*cx+t*t*b.x,y:u*u*a.y+2*u*t*cy+t*t*b.y};
+}
+
+/* Controls and derived quantities. */
+var ctl={rain:24,slope:1.4,idw:2,cell:100,bio:true,phys:true,chem:true};
+function plumeLength(){return Math.min(4200,850+ctl.rain*30+ctl.slope*260);}
+function plumePeak(){return 18/(1+ctl.rain/22);}
+function runoffCoeff(){return Math.min(0.85,0.18+0.16*ctl.slope+ctl.rain/220);}
+function updateReadouts(){
+  document.getElementById('rain-out').textContent=ctl.rain+' mm/event';
+  document.getElementById('slope-out').textContent=ctl.slope.toFixed(1)+'×';
+  document.getElementById('idw-out').textContent='p = '+ctl.idw.toFixed(2).replace(/0+$/,'').replace(/\.$/,'.0');
+  document.getElementById('cell-out').textContent=ctl.cell+' m';
+  var vol=ctl.rain*24*1000*runoffCoeff();
+  document.getElementById('ro-runoff').textContent=Math.round(vol).toLocaleString('en-CA')+' m³';
+  var best='—',bestN=0,total=NX*NY;
+  Object.keys(dirCount).forEach(function(k){if(k!=='flat'&&dirCount[k]>bestN){bestN=dirCount[k];best=k;}});
+  document.getElementById('ro-direction').textContent=best+' · '+Math.round(100*bestN/total)+'%';
+  document.getElementById('ro-accum').textContent=(accMax*CS*CS/1e6).toFixed(2)+' km²';
+  var L=plumeLength(),area=Math.PI*(L/2)*(L*0.16)/1e6;
+  document.getElementById('ro-plume').textContent=(L/1000).toFixed(2)+' km · '+area.toFixed(2)+' km²';
+  document.getElementById('ro-conc').textContent=plumePeak().toFixed(1)+' mg/L';
+  var unc=0,n=0;
+  for(var x=500;x<WW;x+=700)for(var y=500;y<WH;y+=700){var r=idwAt(x,y,ctl.idw);unc+=Math.min(90,8+38*Math.pow(r.near/1600,ctl.idw/2));n++;}
+  document.getElementById('ro-idw').textContent='± '+Math.round(unc/n)+'%';
+  document.getElementById('ro-corridor').textContent=(0.82-0.004*ctl.rain).toFixed(2);
+  document.getElementById('ro-wind').textContent=(0.46+0.09*ctl.slope).toFixed(2);
+  document.getElementById('leg-elev').textContent='Elevation '+Math.round(eMin)+'–'+Math.round(eMax)+' m, hillshade NW light';
+}
+
+/* Raster pre-render at chosen cell size (aggregation of the 50 m base). */
+var raster=document.createElement('canvas');
+function ramp(t){
+  var stops=dark()?[[38,58,44],[62,96,58],[96,128,72],[140,150,96]]:[[220,232,207],[157,187,126],[110,145,88],[84,112,66]];
+  var s=Math.min(2.999,Math.max(0,t*3)),k=Math.floor(s),f=s-k,a=stops[k],b=stops[k+1];
+  return 'rgb('+a.map(function(v,i){return Math.round(v+(b[i]-v)*f);}).join(',')+')';
+}
+function buildRaster(){
+  var agg=Math.max(1,Math.round(ctl.cell/CS)),gx=Math.ceil(NX/agg),gy=Math.ceil(NY/agg);
+  raster.width=gx;raster.height=gy;
+  var c=raster.getContext('2d');
+  for(var j=0;j<gy;j++)for(var i=0;i<gx;i++){
+    var sum=0,cnt=0,acc=0;
+    for(var jj=j*agg;jj<Math.min(NY,(j+1)*agg);jj++)for(var ii=i*agg;ii<Math.min(NX,(i+1)*agg);ii++){
+      sum+=elev[jj*NX+ii];acc=Math.max(acc,accum[jj*NX+ii]);cnt++;}
+    var e=sum/cnt;
+    var g=gradAt((i+.5)*agg*CS,(j+.5)*agg*CS);
+    var shade=Math.max(-0.35,Math.min(0.35,(-g.gx-g.gy)*ctl.slope*2.2));
+    c.fillStyle=ramp((e-eMin)/(eMax-eMin)+shade*0.35);
+    c.fillRect(i,j,1,1);
+    if(ctl.phys&&acc>=200){c.fillStyle='rgba(29,111,184,'+Math.min(0.85,0.35+acc/accMax)+')';c.fillRect(i,j,1,1);}
+    if(ctl.chem){
+      var r=idwAt((i+.5)*agg*CS,(j+.5)*agg*CS,ctl.idw);
+      c.fillStyle='rgba(123,94,167,'+Math.min(0.42,r.v/16)+')';c.fillRect(i,j,1,1);
+    }
+  }
+}
+
+/* Canvas, view transform, pan and zoom (drag, wheel, pinch). */
+var canvas=document.getElementById('field'),ctx=canvas.getContext('2d');
+var W=800,H=520,view={s:1,x:0,y:0};
+function baseScale(){return Math.min(W/WW,H/WH);}
+function w2s(x,y){var bs=baseScale()*view.s;return{x:(W-WW*baseScale())/2+view.x+x*bs,y:(H-WH*baseScale())/2+view.y+y*bs};}
+function s2w(px,py){var bs=baseScale()*view.s;return{x:(px-(W-WW*baseScale())/2-view.x)/bs,y:(py-(H-WH*baseScale())/2-view.y)/bs};}
+function resize(){
+  var r=canvas.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);
+  W=r.width;H=r.height;canvas.width=Math.round(W*d);canvas.height=Math.round(H*d);
+  ctx.setTransform(d,0,0,d,0,0);
+}
+window.addEventListener('resize',resize);
+
+/* Particles: runoff (physical), corridor (biological), plume (chemical). */
+function spawnRunoff(p){p.x=Math.random()*WW;p.y=Math.random()*WH;p.life=0;return p;}
+var runoff=[];for(var i=0;i<430;i++)runoff.push(spawnRunoff({}));
+var corridorDots=[];for(var j=0;j<70;j++)corridorDots.push({t:Math.random(),off:(Math.random()-0.5)*260});
+var plume=[];for(var k=0;k<260;k++)plume.push({d:Math.random()*3000,off:(Math.random()+Math.random()-1)});
+var plumeDir={x:0.86,y:0.51};
+
+function line(pts,width,style,dash){
+  ctx.beginPath();pts.forEach(function(p,i){var s=w2s(p[0],p[1]);if(i)ctx.lineTo(s.x,s.y);else ctx.moveTo(s.x,s.y);});
+  ctx.lineWidth=width;ctx.strokeStyle=style;ctx.setLineDash(dash||[]);ctx.stroke();ctx.setLineDash([]);
+}
+function drawMapFurniture(){
+  var ink=dark()?'#e8f1ec':'#17231c';
+  /* North arrow, top right. */
+  ctx.save();ctx.translate(W-42,44);
+  ctx.fillStyle=ink;ctx.beginPath();ctx.moveTo(0,-24);ctx.lineTo(9,10);ctx.lineTo(0,3);ctx.lineTo(-9,10);ctx.closePath();ctx.fill();
+  ctx.font='700 15px system-ui';ctx.textAlign='center';ctx.fillText('N',0,-30);ctx.restore();
+  /* km scale bar, bottom left: 1 km at current zoom. */
+  var kmPx=1000*baseScale()*view.s,x0=16,y0=H-26;
+  ctx.fillStyle=ink;ctx.fillRect(x0,y0,kmPx/2,6);
+  ctx.strokeStyle=ink;ctx.lineWidth=1.2;ctx.strokeRect(x0,y0,kmPx,6);
+  ctx.font='12px system-ui';ctx.textAlign='center';
+  ctx.fillText('0',x0,y0-5);ctx.fillText('0.5',x0+kmPx/2,y0-5);ctx.fillText('1 km',x0+kmPx,y0-5);
+  ctx.textAlign='left';ctx.fillText('Zoom '+view.s.toFixed(1)+'× · cell '+ctl.cell+' m · EPSG:3347 display (illustrative)',x0,22);
+}
+function draw(dt){
+  ctx.fillStyle=dark()?'#101b15':'#eef3ee';ctx.fillRect(0,0,W,H);
+  var o=w2s(0,0),bs=baseScale()*view.s;
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(raster,o.x,o.y,WW*bs,WH*bs);
+  ctx.imageSmoothingEnabled=true;
+  ctx.strokeStyle=dark()?'rgba(232,241,236,.35)':'rgba(23,35,28,.35)';ctx.lineWidth=1;
+  ctx.strokeRect(o.x,o.y,WW*bs,WH*bs);
+
+  if(ctl.bio){
+    patches.forEach(function(p){var s=w2s(p.x,p.y);
+      ctx.beginPath();ctx.arc(s.x,s.y,p.r*bs,0,7);ctx.fillStyle='rgba(46,139,87,.30)';ctx.fill();
+      ctx.strokeStyle='#2e8b57';ctx.lineWidth=2;ctx.stroke();});
+    ctx.beginPath();
+    for(var t=0;t<=1.001;t+=0.02){var cp=corridorPoint(t),sp=w2s(cp.x,cp.y);if(t===0)ctx.moveTo(sp.x,sp.y);else ctx.lineTo(sp.x,sp.y);}
+    ctx.strokeStyle='rgba(46,139,87,.38)';ctx.lineWidth=Math.max(6,340*bs);ctx.lineCap='round';ctx.stroke();
+    corridorDots.forEach(function(d){
+      d.t+=dt*0.018*(0.6+ctl.rain/60);if(d.t>1)d.t-=1;
+      var c=corridorPoint(d.t),c2=corridorPoint(Math.min(1,d.t+0.01));
+      var nx=-(c2.y-c.y),ny=(c2.x-c.x),nl=Math.hypot(nx,ny)||1;
+      var s=w2s(c.x+nx/nl*d.off,c.y+ny/nl*d.off);
+      ctx.beginPath();ctx.arc(s.x,s.y,2.6,0,7);ctx.fillStyle=dark()?'#8fe3ae':'#17613f';ctx.fill();
+    });
+  }
+
+  line(road,3,dark()?'#c9d4cc':'#555f58');
+  line(road,1,dark()?'#101b15':'#ffffff',[8,7]);
+  line(stream,3.2,'#1d6fb8');
+
+  if(ctl.phys){
+    /* Wind exposure arrows: NW wind, length by aspect exposure. */
+    ctx.strokeStyle=dark()?'rgba(160,205,240,.75)':'rgba(29,80,130,.65)';ctx.lineWidth=1.4;
+    for(var wx=450;wx<WW;wx+=750)for(var wy=450;wy<WH;wy+=750){
+      var g=gradAt(wx,wy),exposure=0.5+Math.max(-0.5,Math.min(0.5,(-g.gx-g.gy)*4*ctl.slope));
+      var len=(120+260*exposure)*bs,s=w2s(wx,wy);
+      ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x+len*0.8,s.y+len*0.45);
+      ctx.lineTo(s.x+len*0.8-6,s.y+len*0.45-1);ctx.moveTo(s.x+len*0.8,s.y+len*0.45);
+      ctx.lineTo(s.x+len*0.8-1,s.y+len*0.45-6);ctx.stroke();
+    }
+    /* Runoff particles advected downhill. */
+    var speed=(26+ctl.rain*2.6)*ctl.slope;
+    runoff.forEach(function(p){
+      var g=gradAt(p.x,p.y),m=Math.hypot(g.gx,g.gy);
+      var px=p.x,py=p.y;
+      if(m>0.0004){p.x-=g.gx/m*speed*dt;p.y-=g.gy/m*speed*dt;}
+      else{p.x+=plumeDir.x*speed*0.4*dt;p.y+=plumeDir.y*speed*0.4*dt;}
+      p.life+=dt;
+      if(p.x<0||p.x>WW||p.y<0||p.y>WH||p.life>26)spawnRunoff(p);
+      var a=w2s(px,py),b=w2s(p.x,p.y);
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+      ctx.strokeStyle=dark()?'rgba(120,190,245,.85)':'rgba(16,84,150,.75)';
+      ctx.lineWidth=1.7;ctx.stroke();
+    });
+  }
+
+  if(ctl.chem){
+    var L=plumeLength(),peak=plumePeak();
+    plume.forEach(function(p){
+      p.d+=dt*(90+ctl.rain*4.5)*ctl.slope;
+      if(p.d>L){p.d=Math.random()*120;p.off=(Math.random()+Math.random()-1);}
+      var spread=60+p.d*0.16;
+      var x=source.x+plumeDir.x*p.d-plumeDir.y*p.off*spread;
+      var y=source.y+plumeDir.y*p.d+plumeDir.x*p.off*spread;
+      var conc=peak*Math.exp(-p.d/(L/2))*Math.exp(-p.off*p.off*1.6);
+      var s=w2s(x,y);
+      ctx.beginPath();ctx.arc(s.x,s.y,2+Math.min(4,conc/4),0,7);
+      ctx.fillStyle=conc>6?'rgba(228,87,46,.85)':(conc>1.5?'rgba(240,140,50,.8)':'rgba(246,196,83,.75)');
+      ctx.fill();
+    });
+    var ss=w2s(source.x,source.y);
+    ctx.beginPath();ctx.arc(ss.x,ss.y,8,0,7);ctx.fillStyle='#e4572e';ctx.fill();
+    ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle=dark()?'#e8f1ec':'#17231c';ctx.font='700 12px system-ui';
+    ctx.fillText('Source 1 kg/day',ss.x+12,ss.y+4);
+  }
+
+  samples.forEach(function(smp){
+    var s=w2s(smp.x,smp.y);
+    ctx.beginPath();ctx.arc(s.x,s.y,5.5,0,7);ctx.fillStyle='#fff';ctx.fill();
+    ctx.strokeStyle='#7b5ea7';ctx.lineWidth=2.2;ctx.stroke();
+  });
+  drawMapFurniture();
+}
+var last=performance.now(),visible=true;
+if('IntersectionObserver' in window)new IntersectionObserver(function(e){visible=e[0].isIntersecting;}).observe(canvas);
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(visible&&!document.hidden)draw(dt);
+  requestAnimationFrame(frame);
+}
+
+/* Tap popups: sampling points, vector features, raster cells. */
+var pop=document.getElementById('pop');
+function showPop(title,body){
+  document.getElementById('pop-title').textContent=title;
+  document.getElementById('pop-body').textContent=body;
+  pop.hidden=false;
+}
+document.getElementById('pop-close').addEventListener('click',function(){pop.hidden=true;canvas.focus();});
+function distToLine(x,y,pts){
+  var best=1e12;
+  for(var i=0;i<pts.length-1;i++){
+    var ax=pts[i][0],ay=pts[i][1],bx=pts[i+1][0],by=pts[i+1][1];
+    var dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));
+    best=Math.min(best,Math.hypot(x-(ax+t*dx),y-(ay+t*dy)));
+  }
+  return best;
+}
+function inspect(px,py){
+  var w=s2w(px,py);
+  if(w.x<0||w.x>WW||w.y<0||w.y>WH){showPop('Outside watershed','Tap inside the 6.0 km × 4.0 km extent.');return;}
+  var nearS=null,nearD=1e12;
+  samples.forEach(function(s){var d=Math.hypot(w.x-s.x,w.y-s.y);if(d<nearD){nearD=d;nearS=s;}});
+  if(nearD<190){showPop('Sampling point','Measured concentration '+nearS.v.toFixed(2)+' mg/L. IDW estimate here (p = '+ctl.idw+') is '+idwAt(w.x,w.y,ctl.idw).v.toFixed(2)+' mg/L, illustrative.');return;}
+  if(Math.hypot(w.x-source.x,w.y-source.y)<210){showPop('Pollutant source','Load 1 kg/day (denominator for all plume values). Peak concentration '+plumePeak().toFixed(1)+' mg/L at '+ctl.rain+' mm/event rainfall; plume extent '+(plumeLength()/1000).toFixed(2)+' km down-gradient.');return;}
+  for(var i=0;i<patches.length;i++)if(Math.hypot(w.x-patches[i].x,w.y-patches[i].y)<patches[i].r){
+    showPop(patches[i].name,'Habitat patch, radius '+(patches[i].r/1000).toFixed(2)+' km. Corridor connectivity index '+(0.82-0.004*ctl.rain).toFixed(2)+' on a 0–1 scale, illustrative.');return;}
+  var corrD=1e12;for(var t=0;t<=1;t+=0.02){var c=corridorPoint(t);corrD=Math.min(corrD,Math.hypot(w.x-c.x,w.y-c.y));}
+  if(corrD<190){showPop('Habitat corridor','Corridor flow links the west and east patches. Connectivity falls as rainfall rises in this illustrative model: index '+(0.82-0.004*ctl.rain).toFixed(2)+' of 1.');return;}
+  if(distToLine(w.x,w.y,stream)<160){var cs=cellAt(w.x,w.y);
+    showPop('Stream (vector line)','Flow accumulation at the nearest cell: '+Math.round(accum[cs.idx])+' cells, '+(accum[cs.idx]*CS*CS/1e6).toFixed(2)+' km² upstream area at 50 m cells.');return;}
+  if(distToLine(w.x,w.y,road)<140){showPop('Road (vector line)','Vector line feature. In QGIS: check geometry validity before overlay, and buffer in metres in a projected CRS, never in degrees.');return;}
+  var cell=cellAt(w.x,w.y),g=gradAt(w.x,w.y);
+  var slopePct=Math.hypot(g.gx,g.gy)*100*ctl.slope;
+  var aspect=(Math.atan2(-g.gx,g.gy)*180/Math.PI+360)%360;
+  var r=idwAt(w.x,w.y,ctl.idw);
+  showPop('Raster cell '+ctl.cell+' m',
+    'Elevation '+elev[cell.idx].toFixed(0)+' m · slope '+slopePct.toFixed(1)+'% at '+ctl.slope.toFixed(1)+'× exaggeration · aspect '+aspect.toFixed(0)+'° · flow accumulation '+Math.round(accum[cell.idx])+' cells ('+(accum[cell.idx]*CS*CS/1e6).toFixed(2)+' km² upstream) · IDW concentration '+r.v.toFixed(2)+' mg/L, nearest sample '+Math.round(r.near)+' m, illustrative.');
+}
+
+/* Pointer gestures: tap, drag pan, pinch zoom; wheel zoom. */
+var pointers=new Map(),gesture=null;
+function pos(e){var r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+function zoomAt(px,py,f){
+  var before=s2w(px,py);
+  view.s=Math.max(0.6,Math.min(6,view.s*f));
+  var after=w2s(before.x,before.y);
+  view.x+=px-after.x;view.y+=py-after.y;
+}
+canvas.addEventListener('pointerdown',function(e){
+  try{canvas.setPointerCapture(e.pointerId);}catch(_){}
+  var p=pos(e);pointers.set(e.pointerId,p);
+  if(pointers.size===1)gesture={type:'maybe-tap',start:p,last:p,moved:0};
+  else if(pointers.size===2){var pts=Array.from(pointers.values());
+    gesture={type:'pinch',dist:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),
+      mid:{x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2}};}
+});
+canvas.addEventListener('pointermove',function(e){
+  if(!pointers.has(e.pointerId))return;
+  var p=pos(e);pointers.set(e.pointerId,p);
+  if(pointers.size===2&&gesture&&gesture.type==='pinch'){
+    var pts=Array.from(pointers.values());
+    var d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    var mid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};
+    if(gesture.dist>0)zoomAt(mid.x,mid.y,d/gesture.dist);
+    view.x+=mid.x-gesture.mid.x;view.y+=mid.y-gesture.mid.y;
+    gesture.dist=d;gesture.mid=mid;
+  }else if(pointers.size===1&&gesture){
+    var dx=p.x-gesture.last.x,dy=p.y-gesture.last.y;
+    gesture.moved+=Math.abs(dx)+Math.abs(dy);
+    if(gesture.moved>6){view.x+=dx;view.y+=dy;}
+    gesture.last=p;
+  }
+});
+function endPointer(e){
+  var wasTap=gesture&&gesture.type==='maybe-tap'&&pointers.size===1&&gesture.moved<=6;
+  var p=pos(e);pointers.delete(e.pointerId);
+  if(wasTap)inspect(p.x,p.y);
+  if(pointers.size===0)gesture=null;
+  else if(pointers.size===1){var only=Array.from(pointers.values())[0];gesture={type:'pan',last:only,moved:99};}
+}
+canvas.addEventListener('pointerup',endPointer);
+canvas.addEventListener('pointercancel',endPointer);
+canvas.addEventListener('wheel',function(e){e.preventDefault();var p=pos(e);zoomAt(p.x,p.y,Math.exp(-e.deltaY*0.0016));},{passive:false});
+canvas.addEventListener('dblclick',function(e){e.preventDefault();view={s:1,x:0,y:0};});
+document.getElementById('reset').addEventListener('click',function(){view={s:1,x:0,y:0};pop.hidden=true;});
+
+/* Wire controls. */
+function bind(id,key,parse,after){
+  document.getElementById(id).addEventListener('input',function(e){
+    ctl[key]=parse(e.target.value);updateReadouts();if(after)after();
+  });
+}
+bind('rain','rain',Number);bind('slope','slope',Number,buildRaster);
+bind('idw','idw',Number,buildRaster);bind('cell','cell',Number,buildRaster);
+[['layer-bio','bio'],['layer-phys','phys'],['layer-chem','chem']].forEach(function(pair){
+  document.getElementById(pair[0]).addEventListener('change',function(e){ctl[pair[1]]=e.target.checked;buildRaster();});
+});
+
+resize();buildRaster();updateReadouts();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
