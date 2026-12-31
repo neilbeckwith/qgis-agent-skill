@@ -2,6 +2,8 @@
 
 **Live site:** https://neilbeckwith.github.io/qgis-agent-skill/
 
+**Watershed field:** https://neilbeckwith.github.io/qgis-agent-skill/field.html
+
 Agent skills for planning, building, validating and publishing QGIS work:
 PyQGIS scripting, projections, symbology, publication layouts, legends
 with ranges and units, and pre-delivery map validation.
